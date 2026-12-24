@@ -37,6 +37,14 @@ name = "START_LIMIT"
 namespace_id = "12241001"
 simple = { limit = 10, period = 60 }
 
+# 審査用の入口に合言葉が入った知らせ (src/notice.ts)
+[[send_email]]
+name = "NOTICE_EMAIL"
+
+[vars]
+NOTIFY_FROM = "alc-crash@mtamaramu.com"
+
 # 秘密 (wrangler secret put): DEMO_SECRET = 32 文字以上。取り替えると、登録済みの携帯は、公開デモも審査も全部使えなくなる
 #   REVIEW_PASS = 審査の合言葉。そろえた後で 20 文字以上。無い・短いときは、審査の住所は全部 503。
 #   取り替えると、前の合言葉での登録・札・コード・番号は全部使えなくなる (公開デモは変わらない)
+#   NOTIFY_TO = 知らせの宛先。無ければ送らない

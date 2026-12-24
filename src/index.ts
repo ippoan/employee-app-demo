@@ -9,6 +9,7 @@
  */
 import { readJson } from './body.ts'
 import { base64, Keys, type Proof } from './crypto.ts'
+import { sendNotice } from './notice.ts'
 import type { Session } from './session.ts'
 
 export { Session } from './session.ts'
@@ -17,6 +18,10 @@ interface Env {
   DEMO_SECRET: string
   /** 審査の合言葉。無い・短いときは、審査の口を全部閉じる */
   REVIEW_PASS?: string
+  /** 審査の合言葉が入った知らせ。どれか無ければ送らない */
+  NOTICE_EMAIL?: SendEmail
+  NOTIFY_FROM?: string
+  NOTIFY_TO?: string
   START_LIMIT: RateLimit
   SESSION: DurableObjectNamespace<Session>
   ASSETS: Fetcher
@@ -64,7 +69,7 @@ function randomNumber(): string {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const now = Math.floor(Date.now() / 1000)
     const route = `${request.method} ${url.pathname}`
@@ -94,12 +99,16 @@ export default {
     const bearer = () => keys.openTicket('viewer', request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null, now)
     /** 接続元ごとの回数。合言葉の間違いも数えるよう、合言葉より先に通す */
     const limited = async () => !(await env.START_LIMIT.limit({ key: `${review ? 'review:' : ''}${request.headers.get('CF-Connecting-IP') ?? ''}` })).success
+    /** 合言葉が合ったことを知らせる。応答を待たせない */
+    const notice = (place: string) => ctx.waitUntil(sendNotice(env, request, place, async () =>
+      object(await keys.noticeSlot(request.headers.get('CF-Connecting-IP') ?? '')).firstNotice()))
 
     // --- ページの口 ---
     if (route === 'POST /demo/start') {
       // コード 1 つで Durable Object が 1 つ、24 時間残る。増やしすぎをここで止める
       if (await limited()) return empty(429)
       if (review && !await keys.isReviewPass(env.DEMO_SECRET, (await readJson(request.body, MAX_BODY) as { pass?: unknown } | null)?.pass)) return empty(401)
+      if (review) notice('登録のページ')
       const { code, tenant } = await keys.newCode(now)
       return json({ code, viewer: await keys.newTicket('viewer', tenant, now + VIEWER_LIFE_S) })
     }
@@ -127,6 +136,7 @@ export default {
         if (await limited()) return empty(429)
         const input = await readJson(request.body, MAX_BODY) as { pass?: unknown, number?: unknown } | null
         if (!await keys.isReviewPass(env.DEMO_SECRET, input?.pass)) return empty(401)
+        notice('番号で見るページ')
         if (typeof input?.number !== 'string' || !/^\d{6}$/.test(input.number)) return empty(400)
         const tenant = await object(await keys.numberSlot(input.number)).reserved()
         if (!tenant || !await session(tenant).isRegistered()) return empty(404)
