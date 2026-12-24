@@ -1,5 +1,5 @@
 /**
- * 鍵・コード・署名。どれも秘密 DEMO_SECRET から計算し、保存しない。
+ * 鍵・コード・署名。どれも秘密 (公開デモは DEMO_SECRET、審査は DEMO_SECRET と REVIEW_PASS) から計算し、保存しない。
  * 署名の形は社員アプリの約束事 第 1 版 (ippoan/AlcoholChecker の phone/docs/protocol-v1.md の 4・5 章)
  */
 const text = new TextEncoder()
@@ -32,15 +32,39 @@ const uuidBytes = (id: string) => Uint8Array.from(id.replace(/-/g, '').match(/..
 const toUuid = (b: Uint8Array) =>
   Array.from(b, x => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 
+const MIN_PASS = 20
+
+/** 合言葉をそろえる。携帯で手で打つと、頭が大文字になったり、間に空白が入ったりする。設定の側も入力の側もここを通す */
+export const normalizePass = (pass: string): string => pass.trim().toLowerCase().replace(/[\s-]+/g, '-')
+
 /** 携帯の証明 `{tenant_id, phone_id, at, mac}` */
 export interface Proof { tenant_id: string, phone_id: string, at?: number, mac: string }
 
 export class Keys {
   private readonly root: Uint8Array<ArrayBuffer>
-  constructor(secret: string) {
+  constructor(secret: string | Uint8Array<ArrayBuffer>) {
     if (secret.length < 32) throw new Error('DEMO_SECRET')
-    this.root = text.encode(secret)
+    this.root = typeof secret === 'string' ? text.encode(secret) : secret
   }
+
+  /**
+   * 審査の鍵。公開デモの鍵とは別の物になり、合言葉を替えると、前の合言葉での登録・札・コード・番号は全部使えなくなる。
+   * 合言葉が無い・短いときは null (審査の口を開けない)
+   */
+  static async forReview(secret: string, pass: string | undefined): Promise<Keys | null> {
+    const normal = normalizePass(pass ?? '')
+    if (secret.length < 32 || normal.length < MIN_PASS) return null
+    return new Keys(await hmac(text.encode(secret), `review-root${normal}`))
+  }
+
+  /** 入力された合言葉が、この審査の鍵の元と同じか。両方を HMAC にしてから、一定時間で比べる */
+  async isReviewPass(secret: string, input: unknown): Promise<boolean> {
+    if (typeof input !== 'string') return false
+    return crypto.subtle.verify('HMAC', await hmacKey(text.encode(secret)), this.root, text.encode(`review-root${normalizePass(input)}`))
+  }
+
+  /** 番号の置き場の名前。鍵から作るので、合言葉を替えると前の番号は引けない */
+  async numberSlot(number: string): Promise<string> { return `review-number/${base64url(await hmac(this.root, `number${number}`))}` }
 
   phoneKey(tenant: string, phone: string) { return hmac(this.root, `phone-key${tenant}${phone}`) }
 
@@ -80,15 +104,15 @@ export class Keys {
     return await matches(await this.phoneKey(tenant_id, phone_id), message, mac) ? 'ok' : 'unauthorized'
   }
 
-  /** 登録したページが、携帯の状態を見るための札 */
-  async newTicket(tenant: string, until: number): Promise<string> {
-    return `${tenant}.${until}.${base64url(await hmac(this.root, `ticket-viewer${tenant}${until}`))}`
+  /** 期限のある札。`viewer` = 登録したページが携帯の状態 (審査では画面も) を見る / `device` = 携帯が画面を見せる (審査だけ) */
+  async newTicket(role: 'device' | 'viewer', tenant: string, until: number): Promise<string> {
+    return `${tenant}.${until}.${base64url(await hmac(this.root, `ticket-${role}${tenant}${until}`))}`
   }
 
   /** 札の会社の番号。違う・期限切れなら null */
-  async openTicket(ticket: string | null, now: number): Promise<string | null> {
+  async openTicket(role: 'device' | 'viewer', ticket: string | null, now: number): Promise<string | null> {
     const [tenant, until, mac] = (ticket ?? '').split('.')
     if (!tenant || !UUID.test(tenant) || !until || !/^\d{10}$/.test(until) || Number(until) < now) return null
-    return await matches(this.root, `ticket-viewer${tenant}${until}`, mac) ? tenant : null
+    return await matches(this.root, `ticket-${role}${tenant}${until}`, mac) ? tenant : null
   }
 }

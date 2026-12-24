@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readJson } from '../src/body.ts'
-import { base64, Keys } from '../src/crypto.ts'
+import { base64, Keys, normalizePass } from '../src/crypto.ts'
 
 const keys = new Keys('x'.repeat(32))
 const NOW = 1_800_000_000
@@ -34,10 +34,11 @@ test('証明は、用途・時刻・携帯のどれが違っても通らない',
 })
 
 test('札は、書き換えられておらず期限内のときだけ開く', async () => {
-  const ticket = await keys.newTicket(T, NOW + 10)
-  assert.equal(await keys.openTicket(ticket, NOW + 10), T)
-  assert.equal(await keys.openTicket(ticket, NOW + 11), null)
-  for (const bad of [null, '', 'a.b.c', ticket.replace(T, P)]) assert.equal(await keys.openTicket(bad, NOW), null)
+  const ticket = await keys.newTicket('viewer', T, NOW + 10)
+  assert.equal(await keys.openTicket('viewer', ticket, NOW + 10), T)
+  assert.equal(await keys.openTicket('viewer', ticket, NOW + 11), null)
+  for (const bad of [null, '', 'a.b.c', ticket.replace(T, P)]) assert.equal(await keys.openTicket('viewer', bad, NOW), null)
+  assert.equal(await keys.openTicket('device', ticket, NOW), null, '見る側の札で携帯にはなれない')
 })
 
 test('秘密が短ければ動かさない', () => assert.throws(() => new Keys('short')))
@@ -52,4 +53,50 @@ test('本文は、長さの申告が無くても上限で止める', async () =>
   const endless = new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(1000)) } })
   assert.equal(await readJson(endless, 4096), null)
   assert.ok(pulled < 10, '上限を超えたら読むのをやめる')
+})
+
+// --- 審査 ---
+const SECRET = 'x'.repeat(32), PASS = 'test-only-words-not-real', OTHER = 'test-only-words-replaced'
+const review = async (pass = PASS) => (await Keys.forReview(SECRET, pass))!
+
+test('合言葉をそろえる', () => {
+  for (const input of [PASS, ` ${PASS}\n`, 'Test-only-WORDS-not-real', 'Test only  words not\u3000real', 'test - only - words - not - real']) assert.equal(normalizePass(input), PASS)
+  assert.notEqual(normalizePass('testonlywordsnotreal'), PASS)
+})
+
+test('合言葉は、そろえた後で同じときだけ通る', async () => {
+  const keys = await review()
+  for (const ok of [PASS, 'Test only words not real ']) assert.equal(await keys.isReviewPass(SECRET, ok), true)
+  for (const bad of [undefined, null, 1, {}, [PASS], '', PASS.slice(0, -1), `${PASS}x`, OTHER]) assert.equal(await keys.isReviewPass(SECRET, bad), false)
+  // 設定の側も同じそろえ方を通る
+  assert.equal(await (await review(' Test only words not real\n')).isReviewPass(SECRET, PASS), true)
+})
+
+test('合言葉が無い・そろえた後で 20 文字未満なら、審査の鍵を作らない', async () => {
+  for (const bad of [undefined, '', 'a'.repeat(19), ` ${'a'.repeat(19)} `, ' '.repeat(40)]) assert.equal(await Keys.forReview(SECRET, bad), null)
+  assert.ok(await Keys.forReview(SECRET, 'a'.repeat(20)))
+  assert.equal(await Keys.forReview('short', PASS), null)
+})
+
+/** `from` が出したコード・札・携帯の鍵・番号が、`to` で 1 つも通らない */
+async function separate(from: Keys, to: Keys) {
+  const { code, tenant } = await from.newCode(NOW)
+  assert.equal(await from.openCode(code, NOW), tenant)
+  assert.equal(await to.openCode(code, NOW), null)
+  for (const role of ['viewer', 'device'] as const) {
+    const ticket = await from.newTicket(role, tenant, NOW + 10)
+    assert.equal(await from.openTicket(role, ticket, NOW), tenant)
+    assert.equal(await to.openTicket(role, ticket, NOW), null)
+  }
+  const k = await crypto.subtle.importKey('raw', await from.phoneKey(T, P), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const proof = { tenant_id: T, phone_id: P, at: NOW, mac: base64(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`alc-phone-support-v1${T}${P}${NOW}`)))) }
+  assert.equal(await from.verifyProof('support', proof, NOW), 'ok')
+  assert.equal(await to.verifyProof('support', proof, NOW), 'unauthorized')
+  assert.notEqual(await from.numberSlot('123456'), await to.numberSlot('123456'))
+}
+
+test('合言葉を替えると、前の合言葉での登録・札・コード・番号は使えない', async () => separate(await review(), await review(OTHER)))
+test('公開デモと審査の登録・札・コードは、互いに通らない', async () => {
+  await separate(keys, await review())
+  await separate(await review(), keys)
 })
