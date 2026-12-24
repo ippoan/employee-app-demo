@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readJson } from '../src/body.ts'
 import { base64, Keys, normalizePass } from '../src/crypto.ts'
+import { firstNotice, noticeText, sendNotice } from '../src/notice.ts'
 
 const keys = new Keys('x'.repeat(32))
 const NOW = 1_800_000_000
@@ -99,4 +100,65 @@ test('合言葉を替えると、前の合言葉での登録・札・コード�
 test('公開デモと審査の登録・札・コードは、互いに通らない', async () => {
   await separate(keys, await review())
   await separate(await review(), keys)
+})
+
+// --- 合言葉が入った知らせ ---
+const IP = '203.0.113.77'
+const visit = (agent = 'Mozilla/5.0 Chrome/155') => Object.assign(
+  new Request('https://employee-review.ippoan.org/demo/start', { method: 'POST', headers: { 'User-Agent': agent, 'CF-Connecting-IP': IP, Authorization: 'Bearer TICKET' }, body: JSON.stringify({ pass: PASS, number: '123456' }) }),
+  { cf: { country: 'JP', city: 'Fukuoka', asOrganization: 'Example\nNet', clientTcpRtt: 5 } })
+const store = () => {
+  const map = new Map<string, unknown>(), alarms: number[] = []
+  return { alarms, storage: { get: async (k: string) => map.get(k), put: async (k: string, v: unknown) => { map.set(k, v) }, setAlarm: async (at: number) => { alarms.push(at) } } as never }
+}
+
+test('知らせの本文は決めた物だけで、合言葉・札・番号・IP は入らない', () => {
+  const body = noticeText(visit(), '登録のページ', new Date('2026-12-24T15:30:00Z'))
+  assert.equal(body, `時刻: 2026/12/25 0:30:00 (日本時間)
+入った所: 登録のページ
+国: JP
+都市: Fukuoka
+回線の会社: ExampleNet
+ブラウザ: Mozilla/5.0 Chrome/155
+
+同じ接続元からは、30 分に 1 通だけ送ります。`)
+  for (const secret of [PASS, IP, 'TICKET', '123456']) assert.ok(!body.includes(secret))
+})
+
+test('ブラウザの名前は 200 文字までで、制御文字を除く。無い物は不明', () => {
+  const agent = (request: Request) => /^ブラウザ: (.*)$/m.exec(noticeText(request, 'x', new Date()))![1]
+  assert.equal(agent(visit('a'.repeat(500))), 'a'.repeat(200))
+  assert.equal(agent(visit('a\tb\x7fc\x85d')), 'abcd')
+  const bare = noticeText(new Request('https://example.com'), 'x', new Date())
+  assert.match(bare, /国: 不明\n都市: 不明\n回線の会社: 不明\nブラウザ: 不明/)
+})
+
+test('同じ接続元の 2 回目は送らない', async () => {
+  const sent: any[] = [], { storage, alarms } = store()
+  const env = { NOTICE_EMAIL: { send: async (m: unknown) => { sent.push(m) } } as never, NOTIFY_FROM: 'from@example.com', NOTIFY_TO: 'to@example.com' }
+  for (let i = 0; i < 3; i++) await sendNotice(env, visit(), '登録のページ', () => firstNotice(storage))
+  assert.equal(sent.length, 1)
+  assert.deepEqual([sent[0].from, sent[0].to], ['from@example.com', 'to@example.com'])
+  assert.equal(alarms.length, 1)
+  assert.ok(Math.abs(alarms[0]! - Date.now() - 30 * 60 * 1000) < 5000, '30 分で消す')
+  await sendNotice(env, visit(), '登録のページ', () => firstNotice(store().storage))
+  assert.equal(sent.length, 2, '別の接続元')
+})
+
+test('知らせは、足りない物があれば何もせず、失敗しても外に出さない', async () => {
+  const fail = async (): Promise<never> => { throw new Error('x') }
+  const env = { NOTICE_EMAIL: { send: fail } as never, NOTIFY_FROM: 'from@example.com', NOTIFY_TO: 'to@example.com' }
+  for (const missing of [{ NOTICE_EMAIL: undefined }, { NOTIFY_FROM: undefined }, { NOTIFY_TO: undefined }]) {
+    await sendNotice({ ...env, ...missing }, visit(), 'x', async () => assert.fail('数えない'))
+  }
+  await sendNotice(env, visit(), 'x', async () => true)
+  await sendNotice(env, visit(), 'x', fail)
+})
+
+test('接続元の置き場の名前は、IP ごとに違い、IP を含まない', async () => {
+  const keys = await review()
+  const slot = await keys.noticeSlot(IP)
+  assert.match(slot, /^review-notice\/[A-Za-z0-9_-]{43}$/)
+  assert.equal(await keys.noticeSlot(IP), slot)
+  assert.notEqual(await keys.noticeSlot('203.0.113.78'), slot)
 })

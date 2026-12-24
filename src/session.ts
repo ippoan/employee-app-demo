@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { firstNotice } from './notice.ts'
 
 /** デモの登録の寿命 */
 const LIFE_MS = 24 * 60 * 60 * 1000
@@ -88,6 +89,9 @@ export class Session extends DurableObject {
   }
 
   async reserved(): Promise<string | null> { return await this.ctx.storage.get<string>('tenant') ?? null }
+
+  /** 知らせを送った接続元の置き場として使う (これも別の名前の Durable Object)。30 分で消える */
+  async firstNotice(): Promise<boolean> { return firstNotice(this.ctx.storage) }
 
   // --- 審査だけ: 画面の共有の部屋。役ごとに 1 人。入り直しは、前の接続を切って替わる ---
 

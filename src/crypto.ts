@@ -66,6 +66,9 @@ export class Keys {
   /** 番号の置き場の名前。鍵から作るので、合言葉を替えると前の番号は引けない */
   async numberSlot(number: string): Promise<string> { return `review-number/${base64url(await hmac(this.root, `number${number}`))}` }
 
+  /** 知らせを送った接続元の置き場の名前。IP アドレスそのものは残さない */
+  async noticeSlot(ip: string): Promise<string> { return `review-notice/${base64url(await hmac(this.root, `notice${ip}`))}` }
+
   phoneKey(tenant: string, phone: string) { return hmac(this.root, `phone-key${tenant}${phone}`) }
 
   /**
