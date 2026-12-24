@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>一歩庵社員アプリ デモ / Ippoan Employee App Demo</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 16px/1.7 system-ui, "Noto Sans JP", sans-serif; color: #1c2733; background: #f4f6f8; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; line-height: 1.4; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  section { background: #fff; border-radius: 12px; padding: 20px; margin-top: 16px; }
+  .en { color: #51606f; font-size: .92em; }
+  button { font: inherit; font-weight: 700; padding: 14px 20px; border: 0; border-radius: 10px; background: #1565c0; color: #fff; width: 100%; }
+  button:disabled { background: #9fb2c4; }
+  .state { font-weight: 700; }
+  .ok { color: #1b7a3d; } .ng { color: #b3261e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>一歩庵社員アプリ デモ<br><span class="en">Ippoan Employee App — Demo</span></h1>
+  <p>架空の会社として、アプリの登録・社員証・連絡先を試せます。名前と電話番号はどれも架空です。登録は 24 時間で消えます。</p>
+  <p class="en">This page acts as a fictitious company so that you can try the app without a check-in terminal. All names and phone numbers are fictitious. A registration is erased after 24 hours.</p>
+
+  <section>
+    <h2>1. アプリを入れて開く <span class="en">/ Install and open the app</span></h2>
+    <p>Android の携帯に「一歩庵社員アプリ」を入れ、一度開いてください。</p>
+    <p class="en">Install “一歩庵社員アプリ” on an Android phone and open it once.</p>
+  </section>
+
+  <section>
+    <h2>2. 登録する <span class="en">/ Register the phone</span></h2>
+    <p>携帯の Chrome でこのページを開いているときは、ボタンを押してアプリを選びます。パソコンの Chrome のときは、出た QR を携帯で読みます (パソコンと携帯の Bluetooth をオンに)。</p>
+    <p class="en">On the phone itself: open this page in Chrome, tap the button and choose the app. On a computer: click the button in Chrome and scan the QR code with the phone (Bluetooth must be on for both). Chrome 155 or later is required.</p>
+    <button id="register">携帯を登録する / Register</button>
+    <p id="register-state" class="state" role="status"></p>
+  </section>
+
+  <section>
+    <h2>3. 社員証と連絡先 <span class="en">/ Employee card and contacts</span></h2>
+    <p>アプリを開くと、社員証に「見本 太郎」と出ます。「連絡先」には架空の 3 人が出ます。点呼用の端末にかざす機能 (専用の読み取り機が要ります) と、サポート (画面の共有) は、このデモでは試せません。</p>
+    <p class="en">The app now shows the employee card (“見本 太郎”). “連絡先” (Contacts) lists three fictitious people. Two features are not part of this demo: tapping the phone on a check-in terminal (it needs our NFC reader hardware) and support by screen sharing.</p>
+    <p id="status"></p>
+  </section>
+
+  <section>
+    <h2>4. 登録を消す <span class="en">/ Remove the registration</span></h2>
+    <p>アプリの一番下の「この携帯の登録を消す」を押すと、すぐに消えます。</p>
+    <p class="en">Tap “この携帯の登録を消す” at the bottom of the app. The registration is deleted immediately.</p>
+  </section>
+
+  <p class="en">合同会社一歩庵 / IPPOAN, LIMITED LIABILITY COMPANY — <a href="https://home.ippoan.org/">home.ippoan.org</a> — info@ippoan.org</p>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
