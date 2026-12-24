@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>App review: Ippoan Employee App / 審査用 一歩庵社員アプリ</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 16px/1.7 system-ui, "Noto Sans JP", sans-serif; color: #1c2733; background: #f4f6f8; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; line-height: 1.4; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  section { background: #fff; border-radius: 12px; padding: 20px; margin-top: 16px; }
+  li { margin-bottom: 6px; }
+  .ja { color: #51606f; font-size: .92em; }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  input[type=text], input[type=password] { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; border: 1px solid #8a99a8; border-radius: 10px; }
+  label.check { font-weight: 400; margin: 10px 0 14px; }
+  button { font: inherit; font-weight: 700; padding: 14px 20px; border: 0; border-radius: 10px; background: #1565c0; color: #fff; width: 100%; }
+  button:disabled { background: #5f7387; }
+  button.small { width: auto; padding: 8px 14px; background: #e3eaf1; color: #1c2733; }
+  #number { font-size: 2.4rem; font-weight: 700; letter-spacing: .12em; margin: 4px 0; }
+  #watch-number { max-width: 12em; margin-bottom: 12px; }
+  .state { font-weight: 700; }
+  .ok { color: #1b7a3d; } .ng { color: #b3261e; }
+  video { display: block; max-width: 100%; max-height: 75vh; margin: 12px auto; background: #000; border-radius: 8px; touch-action: none; }
+  #buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ippoan Employee App: app review<br><span class="ja">一歩庵社員アプリ 審査用のページ</span></h1>
+  <p>This page acts as a fictitious company so that an app reviewer can try the app, including screen sharing. All names and phone numbers are fictitious. A registration is erased after 24 hours.</p>
+  <p class="ja">架空の会社として、画面の共有まで試せる、アプリの審査のためのページです。名前と電話番号はどれも架空です。登録は 24 時間で消えます。</p>
+
+  <section id="lock">
+    <h2>Passphrase <span class="ja">/ 合言葉</span></h2>
+    <p>Enter the passphrase written in the login information of the app submission.</p>
+    <p class="ja">アプリの提出時のログイン情報に書かれた合言葉を入れてください。</p>
+    <form id="lock-form">
+      <label for="pass">Passphrase / 合言葉</label>
+      <input id="pass" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required>
+      <label class="check"><input id="show-pass" type="checkbox"> Show passphrase / 打った字を見せる</label>
+      <button id="open">Continue / 進む</button>
+    </form>
+    <p id="lock-state" class="state" role="status"></p>
+  </section>
+
+  <div id="steps" hidden>
+    <section>
+      <h2>What you need <span class="ja">/ 用意する物</span></h2>
+      <p>An Android phone with the app installed and opened once, Chrome 155 or later on the phone, and a computer to view the shared screen. Open this page on both and enter the same passphrase.</p>
+      <p class="ja">アプリを入れて一度開いた Android の携帯 (Chrome 155 以上) と、共有した画面を見るパソコン。両方でこのページを開き、同じ合言葉を入れます。</p>
+    </section>
+
+    <section>
+      <h2>1. On the phone: register <span class="ja">/ 携帯で登録する</span></h2>
+      <p>Tap the button in Chrome on the phone and choose “一歩庵社員アプリ”. (You can also click it in Chrome on the computer and scan the QR code with the phone. Bluetooth must be on for both. Step 2 is then not needed.)</p>
+      <p class="ja">携帯の Chrome でボタンを押し、「一歩庵社員アプリ」を選びます。(パソコンの Chrome で押して、出た QR を携帯で読んでも登録できます。両方の Bluetooth をオンにします。そのときは 2 は要りません)</p>
+      <button id="register">Register this phone / 携帯を登録する</button>
+      <p id="register-state" class="state" role="status"></p>
+      <div id="number-box" hidden>
+        <p>Enter this number on the computer (step 2): <span class="ja">/ この番号をパソコンで入れます (2)</span></p>
+        <p id="number"></p>
+      </div>
+      <p>The app then shows the employee card (“見本 太郎”). “連絡先” (Contacts) lists three fictitious people. Tapping the phone on a check-in terminal needs our NFC reader hardware, so that feature cannot be tried here.</p>
+      <p class="ja">登録すると、社員証に「見本 太郎」と出ます。「連絡先」には架空の 3 人が出ます。点呼用の端末にかざす機能は、専用の読み取り機が要るので、ここでは試せません。</p>
+      <p id="status"></p>
+    </section>
+
+    <section id="watch">
+      <h2>2. On the computer: enter the number <span class="ja">/ パソコンで番号を入れる</span></h2>
+      <form id="watch-form">
+        <label for="watch-number">6-digit number shown on the phone / 携帯に出た 6 けたの番号</label>
+        <input id="watch-number" type="text" inputmode="numeric" autocomplete="off" maxlength="9" required>
+        <button id="watch-open">View this phone / この携帯を見る</button>
+      </form>
+      <p id="watch-state" class="state" role="status"></p>
+    </section>
+
+    <section>
+      <h2>3. Share the screen <span class="ja">/ 画面を共有する</span></h2>
+      <ol>
+        <li>In the app tap “サポートを受ける” (Get support). If the Android prompt does not appear, tap “画面を共有する” (Share screen). <span class="ja">/ アプリの「サポートを受ける」を押します。Android の確認が出ないときは「画面を共有する」を押します。</span></li>
+        <li>Allow the Android screen-capture prompt. Choose the entire screen if asked. The phone screen appears below on the computer. <span class="ja">/ Android の確認で許可します。選べるときは画面全体を選びます。パソコンの下の欄に携帯の画面が出ます。</span></li>
+      </ol>
+      <p id="share-state" class="state" role="status">Register the phone, or enter its number on this computer / 携帯を登録するか、このパソコンで番号を入れてください</p>
+      <button id="watch-here" class="small" hidden>View here / ここで見る</button>
+      <video id="screen" autoplay playsinline muted hidden></video>
+      <div id="buttons"></div>
+      <p>If the phone and the computer cannot connect directly, put both on the same Wi-Fi network.</p>
+      <p class="ja">直接つながらないときは、携帯とパソコンを同じ Wi-Fi につないでください。</p>
+    </section>
+
+    <section>
+      <h2>4. Control the phone (AccessibilityService) <span class="ja">/ 携帯を操作する</span></h2>
+      <ol>
+        <li>On the “サポートを受ける” screen of the app, tap “ユーザー補助の設定を開く” (Open accessibility settings). <span class="ja">/ アプリの「サポートを受ける」の画面で「ユーザー補助の設定を開く」を押します。</span></li>
+        <li>Read the disclosure and tap “同意して設定を開く” (Agree and open settings). <span class="ja">/ 説明を読んで「同意して設定を開く」を押します。</span></li>
+        <li>In the Android settings choose “一歩庵社員アプリ” and turn it on. <span class="ja">/ Android の設定で「一歩庵社員アプリ」を選び、オンにします。</span></li>
+        <li>While the screen is shared, click and drag on the picture above, use the mouse wheel to scroll, or use the buttons under it (Back, Home and others). The phone does the same. <span class="ja">/ 共有している間、上の画面を押す・なぞる・ホイールを回す、または下に出るボタン (戻る・ホームなど) を押すと、携帯がその通りに動きます。</span></li>
+      </ol>
+      <p>The AccessibilityService is used only while the user is sharing the screen. Sharing without control also works when it is off.</p>
+      <p class="ja">ユーザー補助を使うのは、画面を共有している間だけです。オフのままでも、画面を見せることはできます。</p>
+    </section>
+
+    <section>
+      <h2>5. Stop sharing and remove the registration <span class="ja">/ 共有をやめる・登録を消す</span></h2>
+      <p>To stop sharing, tap “共有をやめる” (Stop sharing) in the app or in its notification. To delete the registration, tap “この携帯の登録を消す” at the bottom of the app.</p>
+      <p class="ja">共有は、アプリか通知の「共有をやめる」で終わります。登録は、アプリの一番下の「この携帯の登録を消す」で消えます。</p>
+    </section>
+  </div>
+
+  <p class="ja">合同会社一歩庵 / IPPOAN, LIMITED LIABILITY COMPANY: <a href="https://home.ippoan.org/">home.ippoan.org</a>, info@ippoan.org</p>
+</main>
+<script type="module" src="/review.js"></script>
+</body>
+</html>

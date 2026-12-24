@@ -8,6 +8,11 @@ preview_urls = false
 pattern = "employee-demo.ippoan.org"
 custom_domain = true
 
+# 審査用の入口。合言葉 (REVIEW_PASS) を知っている人だけが使える。README.md を参照
+[[routes]]
+pattern = "employee-review.ippoan.org"
+custom_domain = true
+
 # 登録のコードや札をログに残さない。既定に頼らず、はっきり切る
 [observability]
 enabled = false
@@ -15,6 +20,8 @@ enabled = false
 [assets]
 directory = "public"
 binding = "ASSETS"
+# 住所によって出すページが違うので、必ず先に worker を通す
+run_worker_first = true
 
 [[durable_objects.bindings]]
 name = "SESSION"
@@ -24,10 +31,12 @@ class_name = "Session"
 tag = "v1"
 new_sqlite_classes = ["Session"]
 
-# POST /demo/start: 接続元の IP ごとに 1 分 10 回 (数えるのは Cloudflare の拠点ごと)
+# POST /demo/start (審査では、番号で見る口も合わせて): 接続元の IP ごとに 1 分 10 回 (数えるのは Cloudflare の拠点ごと)
 [[ratelimits]]
 name = "START_LIMIT"
 namespace_id = "12241001"
 simple = { limit = 10, period = 60 }
 
-# 秘密 (wrangler secret put): DEMO_SECRET = 32 文字以上。取り替えると、登録済みのデモの携帯は全部使えなくなる
+# 秘密 (wrangler secret put): DEMO_SECRET = 32 文字以上。取り替えると、登録済みの携帯は、公開デモも審査も全部使えなくなる
+#   REVIEW_PASS = 審査の合言葉。そろえた後で 20 文字以上。無い・短いときは、審査の住所は全部 503。
+#   取り替えると、前の合言葉での登録・札・コード・番号は全部使えなくなる (公開デモは変わらない)
